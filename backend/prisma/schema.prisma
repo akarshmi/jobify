@@ -1,0 +1,65 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum EmailStatus {
+  PENDING
+  SENT
+  FAILED
+}
+
+model Sender {
+  id        String   @id @default(uuid())
+  tenantId  String
+  email     String
+  smtpUser  String
+  smtpPass  String
+  smtpHost  String
+  smtpPort  Int
+  createdAt DateTime @default(now())
+  emails    Email[]
+}
+
+model Email {
+  id            String      @id @default(uuid())
+  tenantId      String
+  senderId      String
+  sender        Sender      @relation(fields: [senderId], references: [id])
+  recipient     String
+  subject       String
+  body          String
+  scheduledAt   DateTime
+  sentAt        DateTime?
+  status        EmailStatus @default(PENDING)
+  jobId         String      @unique
+  minDelayMs    Int         @default(2000)
+  hourlyLimit   Int         @default(200)
+  failReason    String?
+  createdAt     DateTime    @default(now())
+
+  @@index([status])
+  @@index([senderId, scheduledAt])
+}
+
+model SlackIntegration {
+  id          String   @id @default(uuid())
+  tenantId    String   @unique
+  accessToken String
+  webhookUrl  String
+  channel     String?
+  createdAt   DateTime @default(now())
+}
+
+model RateLimitCounter {
+  id         String   @id @default(uuid())
+  senderId   String
+  hourWindow String
+  count      Int      @default(0)
+
+  @@unique([senderId, hourWindow])
+}
